@@ -3,19 +3,21 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:paddingTop="6dp"
-    android:paddingBottom="6dp">
+    android:paddingTop="8dp"
+    android:paddingBottom="8dp">
 
     <TextView
         android:id="@+id/change_text"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:textColor="@color/txt"
         android:textSize="14sp" />
 
     <TextView
         android:id="@+id/change_time"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textSize="12sp"
-        android:textColor="?android:attr/textColorSecondary" />
+        android:paddingTop="1dp"
+        android:textColor="@color/mut"
+        android:textSize="12sp" />
 </LinearLayout>

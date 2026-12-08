@@ -1,9 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.SuapNotifier" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/green_primary</item>
-        <item name="colorOnPrimary">@color/green_on_primary</item>
+    <style name="Theme.SuapNotifier" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/acc</item>
+        <item name="colorOnPrimary">@color/on_acc</item>
         <item name="colorPrimaryContainer">@color/green_container</item>
-        <item name="colorOnPrimaryContainer">@color/green_on_container</item>
+        <item name="colorOnPrimaryContainer">@color/acc</item>
+        <item name="colorSecondaryContainer">@color/card2</item>
+        <item name="colorOnSecondaryContainer">@color/txt</item>
+        <item name="android:colorBackground">@color/bg</item>
+        <item name="colorSurface">@color/bg</item>
+        <item name="colorSurfaceContainerLow">@color/card</item>
+        <item name="colorSurfaceContainer">@color/card</item>
+        <item name="colorSurfaceContainerHigh">@color/card2</item>
+        <item name="colorSurfaceContainerHighest">@color/card2</item>
+        <item name="colorOnSurface">@color/txt</item>
+        <item name="colorOnSurfaceVariant">@color/mut</item>
+        <item name="colorOutline">@color/line2</item>
+        <item name="colorOutlineVariant">@color/line</item>
+        <item name="android:statusBarColor">@color/bg</item>
+        <item name="android:navigationBarColor">@color/bg</item>
+        <item name="android:windowLightStatusBar">false</item>
     </style>
 </resources>
