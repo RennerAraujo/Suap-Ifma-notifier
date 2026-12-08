@@ -16,9 +16,9 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
-import androidx.work.WorkInfo
-import androidx.work.WorkManager
+import androidx.lifecycle.lifecycleScope
 import com.google.android.material.chip.Chip
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -28,18 +28,20 @@ class MainActivity : AppCompatActivity() {
     private lateinit var matriculaInput: EditText
     private lateinit var statusText: TextView
     private lateinit var estadoChip: Chip
+    private lateinit var verificarButton: Button
     private lateinit var boletimContainer: LinearLayout
     private lateinit var boletimEmpty: TextView
     private lateinit var mudancasContainer: LinearLayout
     private lateinit var mudancasEmpty: TextView
+
+    private var checking = false
 
     private val timeFormat = SimpleDateFormat("dd/MM 'às' HH:mm", Locale("pt", "BR"))
 
     private val loginLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) { result ->
-        if (result.resultCode == RESULT_OK) onLoggedIn()
-        renderState()
+        if (result.resultCode == RESULT_OK) onLoggedIn() else renderState()
     }
 
     private val notificationPermission = registerForActivityResult(
@@ -53,6 +55,7 @@ class MainActivity : AppCompatActivity() {
         matriculaInput = findViewById(R.id.input_matricula)
         statusText = findViewById(R.id.text_status)
         estadoChip = findViewById(R.id.chip_estado)
+        verificarButton = findViewById(R.id.btn_verificar)
         boletimContainer = findViewById(R.id.container_boletim)
         boletimEmpty = findViewById(R.id.empty_boletim)
         mudancasContainer = findViewById(R.id.container_mudancas)
@@ -65,16 +68,14 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.btn_salvar_matricula).setOnClickListener { saveMatricula() }
         findViewById<Button>(R.id.btn_login).setOnClickListener { startLogin() }
-        findViewById<Button>(R.id.btn_verificar).setOnClickListener { checkNow() }
+        verificarButton.setOnClickListener { checkNow() }
         findViewById<Button>(R.id.btn_testar).setOnClickListener { testNotification() }
         findViewById<Button>(R.id.btn_bateria).setOnClickListener { openBatterySettings() }
-
-        observeCheckNow()
     }
 
     override fun onResume() {
         super.onResume()
-        renderState()
+        if (!checking) renderState()
     }
 
     private fun saveMatricula() {
@@ -100,7 +101,7 @@ class MainActivity : AppCompatActivity() {
     private fun onLoggedIn() {
         Toast.makeText(this, "Login concluído. Monitoramento ativado.", Toast.LENGTH_SHORT).show()
         maybeSchedule()
-        Scheduler.checkNow(this) // primeira verificação para salvar a linha de base
+        runCheck() // primeira verificação para salvar a linha de base
     }
 
     private fun checkNow() {
@@ -108,8 +109,23 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "Entre no SUAP primeiro.", Toast.LENGTH_SHORT).show()
             return
         }
-        Scheduler.checkNow(this)
-        Toast.makeText(this, "Verificando agora...", Toast.LENGTH_SHORT).show()
+        runCheck()
+    }
+
+    /** Roda a verificação na hora (direto), mostrando progresso na tela. */
+    private fun runCheck() {
+        if (checking) return
+        checking = true
+        verificarButton.isEnabled = false
+        verificarButton.text = "Verificando..."
+        statusText.text = "Verificando seu boletim agora..."
+        lifecycleScope.launch {
+            Checker.check(applicationContext)
+            checking = false
+            verificarButton.isEnabled = true
+            verificarButton.text = getString(R.string.btn_verificar)
+            renderState()
+        }
     }
 
     private fun testNotification() {
@@ -125,19 +141,6 @@ class MainActivity : AppCompatActivity() {
         if (Storage.loadMatricula(this) != null && Storage.hasSession(this)) {
             Scheduler.schedulePeriodic(this)
         }
-    }
-
-    private fun observeCheckNow() {
-        WorkManager.getInstance(this)
-            .getWorkInfosForUniqueWorkLiveData(Scheduler.CHECK_NOW_NAME)
-            .observe(this) { infos ->
-                val running = infos.any { it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED }
-                if (running) {
-                    statusText.text = "Verificando seu boletim..."
-                } else {
-                    renderState()
-                }
-            }
     }
 
     private fun renderState() {
