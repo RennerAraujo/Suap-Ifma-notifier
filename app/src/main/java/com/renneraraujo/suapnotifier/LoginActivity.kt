@@ -40,7 +40,12 @@ class LoginActivity : AppCompatActivity() {
 
     private fun tryCaptureSession(view: WebView) {
         if (captured) return
-        val raw = CookieManager.getInstance().getCookie(SuapClient.BASE_URL) ?: return
+        // Só captura depois de sair da tela de login, quando todos os cookies (sessão + dispositivo) já existem.
+        val currentUrl = view.url ?: ""
+        if (currentUrl.contains("/accounts/login")) return
+        val cookieManager = CookieManager.getInstance()
+        cookieManager.flush()
+        val raw = cookieManager.getCookie(SuapClient.BASE_URL) ?: return
         if (!raw.contains("sessionid")) return
 
         val cookies = raw.split(";").mapNotNull { piece ->

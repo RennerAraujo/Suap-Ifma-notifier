@@ -75,27 +75,53 @@ class SuapClient(
     }
 
     private fun get(path: String): String {
-        val fullUrl = if (path.startsWith("http")) path else BASE_URL + path
-        val conn = URL(fullUrl).openConnection() as HttpURLConnection
-        conn.instanceFollowRedirects = false
-        conn.connectTimeout = 30_000
-        conn.readTimeout = 30_000
-        conn.setRequestProperty("User-Agent", userAgent)
-        conn.setRequestProperty("Cookie", cookieHeader())
-        try {
-            val code = conn.responseCode
-            storeSetCookies(conn)
-            // Páginas logadas nunca redirecionam: sem sessão o SUAP manda o boletim para "/" e
-            // responde 403 nas páginas de detalhe.
-            if (code in 300..399 || code == 401 || code == 403) throw SessionExpiredException()
-            if (code !in 200..299) throw SuapUnavailableException("GET $path -> $code")
-            return conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-        } catch (e: IOException) {
-            throw SuapUnavailableException(e.message ?: "erro de rede em $path")
-        } finally {
-            conn.disconnect()
+        var current = if (path.startsWith("http")) path else BASE_URL + path
+        var hops = 0
+        while (true) {
+            val conn = URL(current).openConnection() as HttpURLConnection
+            conn.instanceFollowRedirects = false
+            conn.connectTimeout = 30_000
+            conn.readTimeout = 30_000
+            conn.setRequestProperty("User-Agent", userAgent)
+            conn.setRequestProperty("Cookie", cookieHeader())
+            try {
+                val code = conn.responseCode
+                storeSetCookies(conn)
+                when {
+                    // Segue o redirecionamento; só é "sessão expirada" se o destino for o login.
+                    code in 300..399 -> {
+                        val location = conn.getHeaderField("Location")
+                            ?: throw SuapUnavailableException("redirecionamento sem destino")
+                        val next = resolve(current, location)
+                        if (next.contains("/accounts/login")) throw SessionExpiredException()
+                        if (++hops > 5) throw SuapUnavailableException("redirecionamentos demais")
+                        current = next
+                    }
+                    code == 401 || code == 403 -> throw SessionExpiredException()
+                    code !in 200..299 -> throw SuapUnavailableException("GET $path -> $code")
+                    else -> {
+                        val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                        // Página de login servida com 200 (sem redirecionar) também é sessão expirada.
+                        if (body.contains("id_username") && body.contains("accounts/login")) {
+                            throw SessionExpiredException()
+                        }
+                        return body
+                    }
+                }
+            } catch (e: IOException) {
+                throw SuapUnavailableException(e.message ?: "erro de rede em $path")
+            } finally {
+                conn.disconnect()
+            }
         }
     }
+
+    private fun resolve(base: String, location: String): String =
+        try {
+            java.net.URL(java.net.URL(base), location).toString()
+        } catch (e: Exception) {
+            location
+        }
 
     private fun cookieHeader(): String =
         cookies.entries.joinToString("; ") { "${it.key}=${it.value}" }
