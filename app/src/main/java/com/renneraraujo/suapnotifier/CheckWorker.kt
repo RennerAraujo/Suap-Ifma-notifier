@@ -21,6 +21,7 @@ class CheckWorker(
         val matricula = Storage.loadMatricula(ctx) ?: return@withContext Result.success()
         val cookies = Storage.loadCookies(ctx)
         if (cookies == null) {
+            Storage.saveLastCheck(ctx, "Sem sessão — entre no SUAP")
             Notifications.showInfo(ctx, "SUAP: faça login", "Abra o app e entre no SUAP para começar a monitorar.")
             return@withContext Result.success()
         }
@@ -35,6 +36,7 @@ class CheckWorker(
             if (previous == null) {
                 // Primeira verificação: salva a linha de base sem notificar.
                 Storage.saveSnapshot(ctx, snapshot)
+                Storage.saveLastCheck(ctx, "Boletim lido: ${snapshot.subjects.size} disciplina(s)")
                 return@withContext Result.success()
             }
 
@@ -45,18 +47,19 @@ class CheckWorker(
                 } else {
                     "SUAP: ${changes.size} atualizações no boletim"
                 }
-                Notifications.showChanges(
-                    ctx,
-                    title,
-                    changes.map { it.describe() },
-                    SuapClient.boletimUrl(matricula),
-                )
+                val descriptions = changes.map { it.describe() }
+                Notifications.showChanges(ctx, title, descriptions, SuapClient.boletimUrl(matricula))
+                Storage.appendChanges(ctx, descriptions)
+                Storage.saveLastCheck(ctx, "${changes.size} mudança(s) detectada(s)")
+            } else {
+                Storage.saveLastCheck(ctx, "Sem mudanças (${snapshot.subjects.size} disciplina(s))")
             }
             Storage.saveSnapshot(ctx, snapshot)
             Result.success()
         } catch (e: SessionExpiredException) {
             // No celular o relogin automático exigiria resolver o reCAPTCHA; pedimos login manual.
             Storage.clearSession(ctx)
+            Storage.saveLastCheck(ctx, "Sessão expirou — entre no SUAP de novo")
             Notifications.showInfo(
                 ctx,
                 "SUAP: sessão expirou",
@@ -65,8 +68,10 @@ class CheckWorker(
             Result.success()
         } catch (e: SuapUnavailableException) {
             // Falha transitória (SUAP fora do ar, rede): tenta de novo mais tarde.
+            Storage.saveLastCheck(ctx, "SUAP indisponível — tentando de novo")
             Result.retry()
         } catch (e: LayoutChangedException) {
+            Storage.saveLastCheck(ctx, "SUAP mudou o layout do boletim")
             Notifications.showInfo(
                 ctx,
                 "SUAP mudou a página do boletim",

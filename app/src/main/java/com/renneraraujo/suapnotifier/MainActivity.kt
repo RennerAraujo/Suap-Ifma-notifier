@@ -7,31 +7,44 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.LayoutInflater
 import android.widget.Button
 import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import com.google.android.material.chip.Chip
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var matriculaInput: EditText
     private lateinit var statusText: TextView
+    private lateinit var estadoChip: Chip
+    private lateinit var boletimContainer: LinearLayout
+    private lateinit var boletimEmpty: TextView
+    private lateinit var mudancasContainer: LinearLayout
+    private lateinit var mudancasEmpty: TextView
+
+    private val timeFormat = SimpleDateFormat("dd/MM 'às' HH:mm", Locale("pt", "BR"))
 
     private val loginLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) { result ->
-        if (result.resultCode == RESULT_OK) {
-            onLoggedIn()
-        }
-        updateStatus()
+        if (result.resultCode == RESULT_OK) onLoggedIn()
+        renderState()
     }
 
     private val notificationPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
-    ) { /* segue mesmo se negar; só não aparece notificação */ }
+    ) { /* segue mesmo se negar */ }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,6 +52,11 @@ class MainActivity : AppCompatActivity() {
 
         matriculaInput = findViewById(R.id.input_matricula)
         statusText = findViewById(R.id.text_status)
+        estadoChip = findViewById(R.id.chip_estado)
+        boletimContainer = findViewById(R.id.container_boletim)
+        boletimEmpty = findViewById(R.id.empty_boletim)
+        mudancasContainer = findViewById(R.id.container_mudancas)
+        mudancasEmpty = findViewById(R.id.empty_mudancas)
 
         Notifications.ensureChannel(this)
         requestNotificationPermissionIfNeeded()
@@ -51,7 +69,12 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btn_testar).setOnClickListener { testNotification() }
         findViewById<Button>(R.id.btn_bateria).setOnClickListener { openBatterySettings() }
 
-        updateStatus()
+        observeCheckNow()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        renderState()
     }
 
     private fun saveMatricula() {
@@ -63,7 +86,7 @@ class MainActivity : AppCompatActivity() {
         Storage.saveMatricula(this, matricula)
         Toast.makeText(this, "Matrícula salva.", Toast.LENGTH_SHORT).show()
         maybeSchedule()
-        updateStatus()
+        renderState()
     }
 
     private fun startLogin() {
@@ -77,8 +100,7 @@ class MainActivity : AppCompatActivity() {
     private fun onLoggedIn() {
         Toast.makeText(this, "Login concluído. Monitoramento ativado.", Toast.LENGTH_SHORT).show()
         maybeSchedule()
-        // Primeira verificação logo após o login, para salvar a linha de base.
-        Scheduler.checkNow(this)
+        Scheduler.checkNow(this) // primeira verificação para salvar a linha de base
     }
 
     private fun checkNow() {
@@ -105,16 +127,94 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun updateStatus() {
+    private fun observeCheckNow() {
+        WorkManager.getInstance(this)
+            .getWorkInfosForUniqueWorkLiveData(Scheduler.CHECK_NOW_NAME)
+            .observe(this) { infos ->
+                val running = infos.any { it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED }
+                if (running) {
+                    statusText.text = "Verificando seu boletim..."
+                } else {
+                    renderState()
+                }
+            }
+    }
+
+    private fun renderState() {
         val temMatricula = Storage.loadMatricula(this) != null
         val temSessao = Storage.hasSession(this)
+
+        estadoChip.text = if (temMatricula && temSessao) "Ativo" else "Inativo"
+
+        val lastStatus = Storage.loadLastStatus(this)
+        val lastMillis = Storage.loadLastCheckMillis(this)
         statusText.text = when {
-            temMatricula && temSessao ->
-                "Ativo: verificando seu boletim a cada 15 minutos.\nMatrícula: ${Storage.loadMatricula(this)}"
-            temMatricula ->
-                "Falta entrar no SUAP. Toque em \"Entrar no SUAP\"."
-            else ->
-                "Comece salvando sua matrícula."
+            lastStatus != null && lastMillis > 0 ->
+                "$lastStatus\nÚltima verificação: ${timeFormat.format(Date(lastMillis))}"
+            temMatricula && temSessao -> "Monitorando a cada 15 minutos. Toque em \"Verificar agora\" para checar já."
+            temMatricula -> "Falta entrar no SUAP. Toque em \"Entrar no SUAP\"."
+            else -> "Comece salvando sua matrícula."
+        }
+
+        renderBoletim()
+        renderChanges()
+    }
+
+    private fun renderBoletim() {
+        boletimContainer.removeAllViews()
+        val snapshot = Storage.loadSnapshot(this)
+        val subjects = snapshot?.subjects?.values?.toList().orEmpty()
+        boletimEmpty.visibility = if (subjects.isEmpty()) TextView.VISIBLE else TextView.GONE
+
+        val inflater = LayoutInflater.from(this)
+        for (subject in subjects) {
+            val row = inflater.inflate(R.layout.item_subject, boletimContainer, false)
+            row.findViewById<TextView>(R.id.subject_name).text = subject.name
+
+            val notas = subject.assessments.values
+                .filter { it.nota != null }
+                .joinToString(" · ") { "${it.sigla} ${it.nota}" }
+            val medias = subject.averages.entries
+                .filter { it.value != null }
+                .joinToString(" · ") { "${it.key} ${it.value}" }
+            val gradesText = buildString {
+                if (notas.isNotEmpty()) append("Notas: ").append(notas)
+                if (medias.isNotEmpty()) {
+                    if (isNotEmpty()) append("\n")
+                    append("Médias: ").append(medias)
+                }
+                if (isEmpty()) append("Sem notas lançadas ainda")
+            }
+            row.findViewById<TextView>(R.id.subject_grades).text = gradesText
+
+            val meta = mutableListOf<String>()
+            subject.situacao?.let { meta += it }
+            subject.faltas?.let { meta += "Faltas: $it" }
+            subject.frequencia?.let { meta += "Freq: $it" }
+            val metaView = row.findViewById<TextView>(R.id.subject_meta)
+            if (meta.isEmpty()) {
+                metaView.visibility = TextView.GONE
+            } else {
+                metaView.visibility = TextView.VISIBLE
+                metaView.text = meta.joinToString(" · ")
+            }
+
+            boletimContainer.addView(row)
+        }
+    }
+
+    private fun renderChanges() {
+        mudancasContainer.removeAllViews()
+        val log = Storage.loadChangeLog(this)
+        mudancasEmpty.visibility = if (log.isEmpty()) TextView.VISIBLE else TextView.GONE
+
+        val inflater = LayoutInflater.from(this)
+        for ((time, text) in log) {
+            val row = inflater.inflate(R.layout.item_change, mudancasContainer, false)
+            row.findViewById<TextView>(R.id.change_text).text = text
+            row.findViewById<TextView>(R.id.change_time).text =
+                if (time > 0) timeFormat.format(Date(time)) else ""
+            mudancasContainer.addView(row)
         }
     }
 
@@ -129,7 +229,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openBatterySettings() {
-        // Leva o usuário a isentar o app da otimização de bateria (mais confiabilidade em segundo plano).
         try {
             startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
         } catch (e: Exception) {

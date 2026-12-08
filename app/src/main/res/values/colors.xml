@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="green_primary">#1E7D4F</color>
+    <color name="green_on_primary">#FFFFFF</color>
+    <color name="green_container">#A8F0C6</color>
+    <color name="green_on_container">#00351E</color>
+    <color name="amber">#FFB300</color>
+</resources>

@@ -48,6 +48,15 @@ Como o app não está na Play Store, você instala o APK manualmente (sideload).
 
 Pronto. A partir daí o app verifica sozinho a cada 15 minutos.
 
+## Como saber que está funcionando
+
+A tela principal mostra, a qualquer momento:
+- **Status:** se está ativo e o resultado da última verificação (ex.: "Sem mudanças (6 disciplinas)" ou "2 mudança(s) detectada(s)") com data e hora.
+- **Seu boletim:** as notas e médias que o app realmente leu do SUAP, por disciplina — é a prova de que ele está conseguindo pegar as notas.
+- **Mudanças recentes:** o histórico das últimas mudanças detectadas, com horário.
+
+Toque em **Verificar agora** para checar na hora e ver a tela atualizar.
+
 ## Botões da tela principal
 
 | Botão | O que faz |

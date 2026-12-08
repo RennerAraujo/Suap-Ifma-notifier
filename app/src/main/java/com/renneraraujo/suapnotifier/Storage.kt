@@ -19,6 +19,10 @@ object Storage {
     private const val KEY_COOKIES = "cookies"
     private const val KEY_USER_AGENT = "user_agent"
     private const val KEY_SNAPSHOT = "snapshot"
+    private const val KEY_LAST_STATUS = "last_status"
+    private const val KEY_LAST_CHECK = "last_check_millis"
+    private const val KEY_CHANGELOG = "changelog"
+    private const val MAX_CHANGELOG = 30
 
     private fun prefs(context: Context): SharedPreferences {
         val masterKey = MasterKey.Builder(context)
@@ -75,6 +79,48 @@ object Storage {
             prefs(context).edit().remove(KEY_SNAPSHOT).apply()
             null
         }
+    }
+
+    fun saveLastCheck(context: Context, status: String) {
+        prefs(context).edit()
+            .putString(KEY_LAST_STATUS, status)
+            .putLong(KEY_LAST_CHECK, System.currentTimeMillis())
+            .apply()
+    }
+
+    fun loadLastStatus(context: Context): String? =
+        prefs(context).getString(KEY_LAST_STATUS, null)
+
+    fun loadLastCheckMillis(context: Context): Long =
+        prefs(context).getLong(KEY_LAST_CHECK, 0L)
+
+    /** Guarda as mudanças detectadas (com horário), mantendo só as mais recentes. */
+    fun appendChanges(context: Context, descriptions: List<String>) {
+        if (descriptions.isEmpty()) return
+        val now = System.currentTimeMillis()
+        val array = org.json.JSONArray(prefs(context).getString(KEY_CHANGELOG, "[]"))
+        // Novas primeiro
+        val merged = org.json.JSONArray()
+        for (text in descriptions) {
+            merged.put(org.json.JSONObject().put("t", now).put("text", text))
+        }
+        for (i in 0 until array.length()) merged.put(array.getJSONObject(i))
+        // Corta no máximo
+        val trimmed = org.json.JSONArray()
+        for (i in 0 until minOf(merged.length(), MAX_CHANGELOG)) trimmed.put(merged.getJSONObject(i))
+        prefs(context).edit().putString(KEY_CHANGELOG, trimmed.toString()).apply()
+    }
+
+    /** Lista de (horário, texto) das mudanças recentes, mais novas primeiro. */
+    fun loadChangeLog(context: Context): List<Pair<Long, String>> {
+        val raw = prefs(context).getString(KEY_CHANGELOG, "[]") ?: "[]"
+        val array = org.json.JSONArray(raw)
+        val result = mutableListOf<Pair<Long, String>>()
+        for (i in 0 until array.length()) {
+            val o = array.getJSONObject(i)
+            result += o.optLong("t", 0L) to o.optString("text", "")
+        }
+        return result
     }
 
     fun clearSession(context: Context) {

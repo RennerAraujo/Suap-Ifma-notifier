@@ -9,4 +9,10 @@
     <string name="btn_testar">Testar notificação</string>
     <string name="btn_bateria">Liberar bateria (segundo plano)</string>
     <string name="login_title">Entrar no SUAP</string>
+    <string name="card_status">Status</string>
+    <string name="card_boletim">Seu boletim</string>
+    <string name="card_mudancas">Mudanças recentes</string>
+    <string name="card_config">Configuração</string>
+    <string name="empty_boletim">Nenhum boletim lido ainda. Entre no SUAP e toque em \"Verificar agora\".</string>
+    <string name="empty_mudancas">Nenhuma mudança detectada ainda.</string>
 </resources>
