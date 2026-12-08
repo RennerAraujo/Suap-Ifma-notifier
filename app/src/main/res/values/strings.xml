@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SUAP IFMA Notifier</string>
+    <string name="subtitle">Avisa no celular quando seu boletim do SUAP (IFMA) muda.</string>
+    <string name="hint_matricula">Matrícula</string>
+    <string name="btn_salvar_matricula">Salvar matrícula</string>
+    <string name="btn_login">Entrar no SUAP</string>
+    <string name="btn_verificar">Verificar agora</string>
+    <string name="btn_testar">Testar notificação</string>
+    <string name="btn_bateria">Liberar bateria (segundo plano)</string>
+    <string name="login_title">Entrar no SUAP</string>
+</resources>
