@@ -50,9 +50,14 @@ class SuapClient(
                 result[subject.diario] = subject
                 continue
             }
-            val assessments = Parser.parseDetail(getDetail(detailUrl))
-                ?: throw SuapUnavailableException("detalhamento não encontrado em $detailUrl")
-            result[subject.diario] = subject.copy(assessments = assessments)
+            // O detalhamento é opcional: se o layout não bater ou a página falhar,
+            // mantemos o nível do boletim (notas de etapa, médias, situação, faltas).
+            val assessments = try {
+                Parser.parseDetail(getDetail(detailUrl))
+            } catch (e: SuapUnavailableException) {
+                null
+            }
+            result[subject.diario] = if (assessments != null) subject.copy(assessments = assessments) else subject
         }
         return Snapshot(result)
     }

@@ -33,7 +33,10 @@ object Parser {
     /** Devolve null quando não há tabela de boletim (ex.: página de manutenção). */
     fun parseBoletim(html: String): List<Subject>? {
         val doc = Jsoup.parse(html)
-        val table = doc.selectFirst("table#tabela_boletim") ?: findBoletimTable(doc) ?: return null
+        val table = doc.selectFirst("table#tabela_boletim")
+            ?: doc.selectFirst("table[summary=\"Boletim do Aluno\"]")
+            ?: findBoletimTable(doc)
+            ?: return null
 
         val labels = columnLabels(table).map { normalize(it) }
         if (!labels.contains("DISCIPLINA")) {
@@ -152,7 +155,7 @@ object Parser {
             name = name,
             situacao = value(columns["SITUACAO"]),
             faltas = faltasCount?.toIntOrNull(),
-            frequencia = value(columns["% FREQ."]),
+            frequencia = columns.keys.firstOrNull { it.contains("FREQ") }?.let { value(columns[it]) },
             averages = averages(columns),
             detailUrl = detailLink?.attr("href")?.ifBlank { null },
         )
@@ -161,11 +164,18 @@ object Parser {
     private fun averages(columns: Map<String, Element>): Map<String, String?> {
         val result = LinkedHashMap<String, String?>()
         for ((label, cell) in columns) {
-            val etapa = ETAPA_AVERAGE.matchEntire(label)
-            if (etapa != null) {
-                result["N${etapa.groupValues[1]}"] = value(cell)
-            } else if (FIXED_AVERAGES.containsKey(label)) {
-                result[FIXED_AVERAGES.getValue(label)] = value(cell)
+            val etapaIfma = Regex("^ETAPA (\\d)").find(label)
+            when {
+                // IFMA: "ETAPA 1 E1/NOTA N" -> N1 (ignora as colunas de falta "/FALTA F")
+                etapaIfma != null && label.contains("/NOTA") ->
+                    result["N${etapaIfma.groupValues[1]}"] = value(cell)
+                label.contains("MFD") -> result["MFD"] = value(cell)
+                label.contains("NAF") && label.contains("/NOTA") -> result["NAF"] = value(cell)
+                label.contains("MEDIA DA DISCIPLINA") || label.endsWith(" MD") -> result["MD"] = value(cell)
+                // Compatibilidade com o layout antigo (IFSP)
+                ETAPA_AVERAGE.matchEntire(label) != null ->
+                    result["N${ETAPA_AVERAGE.matchEntire(label)!!.groupValues[1]}"] = value(cell)
+                FIXED_AVERAGES.containsKey(label) -> result[FIXED_AVERAGES.getValue(label)] = value(cell)
             }
         }
         return result
