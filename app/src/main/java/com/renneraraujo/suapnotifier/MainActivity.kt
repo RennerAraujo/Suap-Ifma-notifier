@@ -89,7 +89,8 @@ class MainActivity : AppCompatActivity() {
 
         Storage.loadMatricula(this)?.let { matriculaInput.setText(it) }
 
-        swipe.setColorSchemeColors(ContextCompat.getColor(this, R.color.green_primary))
+        swipe.setColorSchemeColors(ContextCompat.getColor(this, R.color.acc))
+        swipe.setProgressBackgroundColorSchemeColor(ContextCompat.getColor(this, R.color.card2))
         swipe.setOnRefreshListener { runCheck() }
 
         findViewById<Button>(R.id.btn_salvar_matricula).setOnClickListener { saveMatricula() }
