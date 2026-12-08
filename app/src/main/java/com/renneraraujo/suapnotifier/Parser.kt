@@ -43,7 +43,7 @@ object Parser {
 
         val subjects = mutableListOf<Subject>()
         for (row in table.select("tbody > tr")) {
-            val cells = row.children().filter { it.tagName() == "td" }
+            val cells = row.children().toList().filter { it.tagName() == "td" }
             if (cells.size != labels.size) continue
             val columns = labels.zip(cells).toMap()
             subjects += subjectFromRow(columns)
@@ -65,7 +65,7 @@ object Parser {
 
             val etapa = text(heading).split(" - ")[0]
             for (row in table.select("tbody > tr")) {
-                val values = row.children().filter { it.tagName() == "td" }.map { value(it) }
+                val values = row.children().toList().filter { it.tagName() == "td" }.map { value(it) }
                 if (values.size != 6 || values[0] == null) continue
                 val assessment = Assessment(
                     etapa = etapa,
