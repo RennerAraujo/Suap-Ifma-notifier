@@ -4,5 +4,8 @@
     <color name="green_on_primary">#FFFFFF</color>
     <color name="green_container">#A8F0C6</color>
     <color name="green_on_container">#00351E</color>
-    <color name="amber">#FFB300</color>
+    <color name="amber_container">#FFE2A3</color>
+    <color name="amber_on_container">#4A3000</color>
+    <color name="neutral_container">#E2E2E6</color>
+    <color name="neutral_on_container">#44474A</color>
 </resources>

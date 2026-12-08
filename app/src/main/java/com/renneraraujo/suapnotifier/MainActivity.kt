@@ -3,21 +3,26 @@ package com.renneraraujo.suapnotifier
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.LayoutInflater
+import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import com.google.android.material.card.MaterialCardView
 import com.google.android.material.chip.Chip
+import com.google.android.material.progressindicator.LinearProgressIndicator
+import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -29,6 +34,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var statusText: TextView
     private lateinit var estadoChip: Chip
     private lateinit var verificarButton: Button
+    private lateinit var abrirButton: Button
+    private lateinit var progress: LinearProgressIndicator
+    private lateinit var swipe: SwipeRefreshLayout
+    private lateinit var cardPassos: MaterialCardView
+    private lateinit var cardBoletim: MaterialCardView
+    private lateinit var cardMudancas: MaterialCardView
+    private lateinit var passo1: TextView
+    private lateinit var passo2: TextView
     private lateinit var boletimContainer: LinearLayout
     private lateinit var boletimEmpty: TextView
     private lateinit var mudancasContainer: LinearLayout
@@ -56,6 +69,14 @@ class MainActivity : AppCompatActivity() {
         statusText = findViewById(R.id.text_status)
         estadoChip = findViewById(R.id.chip_estado)
         verificarButton = findViewById(R.id.btn_verificar)
+        abrirButton = findViewById(R.id.btn_abrir_boletim)
+        progress = findViewById(R.id.progress)
+        swipe = findViewById(R.id.swipe)
+        cardPassos = findViewById(R.id.card_passos)
+        cardBoletim = findViewById(R.id.card_boletim)
+        cardMudancas = findViewById(R.id.card_mudancas)
+        passo1 = findViewById(R.id.passo_1)
+        passo2 = findViewById(R.id.passo_2)
         boletimContainer = findViewById(R.id.container_boletim)
         boletimEmpty = findViewById(R.id.empty_boletim)
         mudancasContainer = findViewById(R.id.container_mudancas)
@@ -66,11 +87,16 @@ class MainActivity : AppCompatActivity() {
 
         Storage.loadMatricula(this)?.let { matriculaInput.setText(it) }
 
+        swipe.setColorSchemeColors(ContextCompat.getColor(this, R.color.green_primary))
+        swipe.setOnRefreshListener { runCheck() }
+
         findViewById<Button>(R.id.btn_salvar_matricula).setOnClickListener { saveMatricula() }
         findViewById<Button>(R.id.btn_login).setOnClickListener { startLogin() }
-        verificarButton.setOnClickListener { checkNow() }
+        verificarButton.setOnClickListener { runCheck() }
+        abrirButton.setOnClickListener { openBoletim() }
         findViewById<Button>(R.id.btn_testar).setOnClickListener { testNotification() }
         findViewById<Button>(R.id.btn_bateria).setOnClickListener { openBatterySettings() }
+        findViewById<Button>(R.id.btn_limpar).setOnClickListener { clearHistory() }
     }
 
     override fun onResume() {
@@ -78,53 +104,78 @@ class MainActivity : AppCompatActivity() {
         if (!checking) renderState()
     }
 
+    private fun snackbar(message: String) {
+        Snackbar.make(swipe, message, Snackbar.LENGTH_SHORT).show()
+    }
+
     private fun saveMatricula() {
         val matricula = matriculaInput.text.toString().trim()
         if (matricula.isEmpty()) {
-            Toast.makeText(this, "Digite sua matrícula.", Toast.LENGTH_SHORT).show()
+            snackbar("Digite sua matrícula.")
             return
         }
         Storage.saveMatricula(this, matricula)
-        Toast.makeText(this, "Matrícula salva.", Toast.LENGTH_SHORT).show()
+        snackbar("Matrícula salva.")
         maybeSchedule()
         renderState()
     }
 
     private fun startLogin() {
         if (Storage.loadMatricula(this) == null) {
-            Toast.makeText(this, "Salve a matrícula antes de entrar.", Toast.LENGTH_SHORT).show()
+            snackbar("Salve a matrícula antes de entrar.")
             return
         }
         loginLauncher.launch(Intent(this, LoginActivity::class.java))
     }
 
     private fun onLoggedIn() {
-        Toast.makeText(this, "Login concluído. Monitoramento ativado.", Toast.LENGTH_SHORT).show()
+        snackbar("Login concluído. Monitoramento ativado.")
         maybeSchedule()
-        runCheck() // primeira verificação para salvar a linha de base
-    }
-
-    private fun checkNow() {
-        if (!Storage.hasSession(this)) {
-            Toast.makeText(this, "Entre no SUAP primeiro.", Toast.LENGTH_SHORT).show()
-            return
-        }
         runCheck()
     }
 
-    /** Roda a verificação na hora (direto), mostrando progresso na tela. */
+    private fun openBoletim() {
+        val matricula = Storage.loadMatricula(this)
+        if (matricula == null) {
+            snackbar("Salve sua matrícula primeiro.")
+            return
+        }
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SuapClient.boletimUrl(matricula))))
+    }
+
+    private fun clearHistory() {
+        Storage.clearChangeLog(this)
+        renderState()
+        snackbar("Histórico limpo.")
+    }
+
+    /** Roda a verificação na hora, mostrando progresso na tela. */
     private fun runCheck() {
-        if (checking) return
+        if (checking) {
+            swipe.isRefreshing = false
+            return
+        }
+        if (!Storage.hasSession(this)) {
+            swipe.isRefreshing = false
+            snackbar("Entre no SUAP primeiro.")
+            return
+        }
         checking = true
+        progress.visibility = View.VISIBLE
         verificarButton.isEnabled = false
-        verificarButton.text = "Verificando..."
         statusText.text = "Verificando seu boletim agora..."
         lifecycleScope.launch {
-            Checker.check(applicationContext)
+            val outcome = Checker.check(applicationContext)
             checking = false
+            progress.visibility = View.GONE
+            swipe.isRefreshing = false
             verificarButton.isEnabled = true
-            verificarButton.text = getString(R.string.btn_verificar)
             renderState()
+            when (outcome) {
+                Checker.Outcome.NEEDS_LOGIN -> snackbar("Sessão expirou. Toque em \"Entrar no SUAP\".")
+                Checker.Outcome.TRANSIENT -> snackbar("SUAP indisponível agora. Tente de novo em instantes.")
+                else -> {}
+            }
         }
     }
 
@@ -135,6 +186,7 @@ class MainActivity : AppCompatActivity() {
             listOf("Notificação de teste. Toque para abrir o boletim."),
             Storage.loadMatricula(this)?.let { SuapClient.boletimUrl(it) },
         )
+        snackbar("Notificação de teste enviada.")
     }
 
     private fun maybeSchedule() {
@@ -146,33 +198,69 @@ class MainActivity : AppCompatActivity() {
     private fun renderState() {
         val temMatricula = Storage.loadMatricula(this) != null
         val temSessao = Storage.hasSession(this)
+        val active = temMatricula && temSessao
 
-        estadoChip.text = if (temMatricula && temSessao) "Ativo" else "Inativo"
+        // Chip de estado, colorido conforme a situação
+        val (label, bg, fg) = when {
+            active -> Triple("Ativo", R.color.green_container, R.color.green_on_container)
+            temMatricula -> Triple("Falta login", R.color.amber_container, R.color.amber_on_container)
+            else -> Triple("Inativo", R.color.neutral_container, R.color.neutral_on_container)
+        }
+        estadoChip.text = label
+        estadoChip.chipBackgroundColor = ColorStateList.valueOf(ContextCompat.getColor(this, bg))
+        estadoChip.setTextColor(ContextCompat.getColor(this, fg))
+        estadoChip.chipIconTint = ColorStateList.valueOf(ContextCompat.getColor(this, fg))
 
+        // Texto de status
         val lastStatus = Storage.loadLastStatus(this)
         val lastMillis = Storage.loadLastCheckMillis(this)
         statusText.text = when {
             lastStatus != null && lastMillis > 0 ->
-                "$lastStatus\nÚltima verificação: ${timeFormat.format(Date(lastMillis))}"
-            temMatricula && temSessao -> "Monitorando a cada 15 minutos. Toque em \"Verificar agora\" para checar já."
-            temMatricula -> "Falta entrar no SUAP. Toque em \"Entrar no SUAP\"."
-            else -> "Comece salvando sua matrícula."
+                "$lastStatus\nÚltima verificação: ${relativeTime(lastMillis)}"
+            active -> "Tudo pronto. Puxe a tela para baixo ou toque em \"Verificar agora\"."
+            temMatricula -> "Falta entrar no SUAP para começar a monitorar."
+            else -> "Vamos configurar: comece salvando sua matrícula abaixo."
         }
+
+        // Passos guiados (só quando não está ativo)
+        cardPassos.visibility = if (active) View.GONE else View.VISIBLE
+        passo1.text = if (temMatricula) "✓  Matrícula salva" else "①  Salve sua matrícula"
+        passo2.text = if (temSessao) "✓  Conectado ao SUAP" else "②  Entre no SUAP"
+
+        // Boletim e histórico só aparecem quando está ativo
+        cardBoletim.visibility = if (active) View.VISIBLE else View.GONE
+        cardMudancas.visibility = if (active) View.VISIBLE else View.GONE
+        abrirButton.visibility = if (temMatricula) View.VISIBLE else View.GONE
 
         renderBoletim()
         renderChanges()
+    }
+
+    private fun relativeTime(millis: Long): String {
+        if (millis <= 0) return ""
+        val diff = System.currentTimeMillis() - millis
+        return when {
+            diff < 60_000 -> "agora mesmo"
+            diff < 3_600_000 -> "há ${diff / 60_000} min"
+            diff < 86_400_000 -> "há ${diff / 3_600_000} h"
+            else -> timeFormat.format(Date(millis))
+        }
     }
 
     private fun renderBoletim() {
         boletimContainer.removeAllViews()
         val snapshot = Storage.loadSnapshot(this)
         val subjects = snapshot?.subjects?.values?.toList().orEmpty()
-        boletimEmpty.visibility = if (subjects.isEmpty()) TextView.VISIBLE else TextView.GONE
+        val changed = Storage.loadLastChanged(this)
+        boletimEmpty.visibility = if (subjects.isEmpty()) View.VISIBLE else View.GONE
 
         val inflater = LayoutInflater.from(this)
         for (subject in subjects) {
             val row = inflater.inflate(R.layout.item_subject, boletimContainer, false)
             row.findViewById<TextView>(R.id.subject_name).text = subject.name
+            row.findViewById<TextView>(R.id.badge_novo).visibility =
+                if (subject.name in changed) View.VISIBLE else View.GONE
+            row.setOnClickListener { openBoletim() }
 
             val notas = subject.assessments.values
                 .filter { it.nota != null }
@@ -196,9 +284,9 @@ class MainActivity : AppCompatActivity() {
             subject.frequencia?.let { meta += "Freq: $it" }
             val metaView = row.findViewById<TextView>(R.id.subject_meta)
             if (meta.isEmpty()) {
-                metaView.visibility = TextView.GONE
+                metaView.visibility = View.GONE
             } else {
-                metaView.visibility = TextView.VISIBLE
+                metaView.visibility = View.VISIBLE
                 metaView.text = meta.joinToString(" · ")
             }
 
@@ -209,14 +297,14 @@ class MainActivity : AppCompatActivity() {
     private fun renderChanges() {
         mudancasContainer.removeAllViews()
         val log = Storage.loadChangeLog(this)
-        mudancasEmpty.visibility = if (log.isEmpty()) TextView.VISIBLE else TextView.GONE
+        mudancasEmpty.visibility = if (log.isEmpty()) View.VISIBLE else View.GONE
 
         val inflater = LayoutInflater.from(this)
         for ((time, text) in log) {
             val row = inflater.inflate(R.layout.item_change, mudancasContainer, false)
             row.findViewById<TextView>(R.id.change_text).text = text
             row.findViewById<TextView>(R.id.change_time).text =
-                if (time > 0) timeFormat.format(Date(time)) else ""
+                if (time > 0) relativeTime(time) else ""
             mudancasContainer.addView(row)
         }
     }

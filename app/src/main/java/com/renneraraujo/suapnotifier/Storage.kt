@@ -22,6 +22,7 @@ object Storage {
     private const val KEY_LAST_STATUS = "last_status"
     private const val KEY_LAST_CHECK = "last_check_millis"
     private const val KEY_CHANGELOG = "changelog"
+    private const val KEY_LAST_CHANGED = "last_changed_names"
     private const val MAX_CHANGELOG = 30
 
     private fun prefs(context: Context): SharedPreferences {
@@ -109,6 +110,18 @@ object Storage {
         val trimmed = org.json.JSONArray()
         for (i in 0 until minOf(merged.length(), MAX_CHANGELOG)) trimmed.put(merged.getJSONObject(i))
         prefs(context).edit().putString(KEY_CHANGELOG, trimmed.toString()).apply()
+    }
+
+    /** Nomes das disciplinas que mudaram na última verificação (para o selo "novo"). */
+    fun saveLastChanged(context: Context, names: Set<String>) {
+        prefs(context).edit().putStringSet(KEY_LAST_CHANGED, names).apply()
+    }
+
+    fun loadLastChanged(context: Context): Set<String> =
+        prefs(context).getStringSet(KEY_LAST_CHANGED, emptySet()) ?: emptySet()
+
+    fun clearChangeLog(context: Context) {
+        prefs(context).edit().remove(KEY_CHANGELOG).remove(KEY_LAST_CHANGED).apply()
     }
 
     /** Lista de (horário, texto) das mudanças recentes, mais novas primeiro. */

@@ -45,8 +45,10 @@ object Checker {
                 val descriptions = changes.map { it.describe() }
                 Notifications.showChanges(context, title, descriptions, SuapClient.boletimUrl(matricula))
                 Storage.appendChanges(context, descriptions)
+                Storage.saveLastChanged(context, changes.map { it.subject }.toSet())
                 Storage.saveLastCheck(context, "${changes.size} mudança(s) detectada(s)")
             } else {
+                Storage.saveLastChanged(context, emptySet())
                 Storage.saveLastCheck(context, "Sem mudanças (${snapshot.subjects.size} disciplina(s))")
             }
             Storage.saveSnapshot(context, snapshot)
