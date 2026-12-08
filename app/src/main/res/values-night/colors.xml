@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Modo escuro: verde clareia para ter contraste em fundo escuro -->
+    <color name="green_primary">#74DBA2</color>
+    <color name="green_on_primary">#00391F</color>
+    <color name="green_container">#1F4D37</color>
+    <color name="green_on_container">#B6F2CE</color>
+    <color name="amber_container">#5A4100</color>
+    <color name="amber_on_container">#FFE2A3</color>
+    <color name="neutral_container">#3A3A3E</color>
+    <color name="neutral_on_container">#C6C6CA</color>
+</resources>

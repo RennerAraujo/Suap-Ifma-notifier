@@ -63,7 +63,7 @@ object Checker {
             )
             Outcome.NEEDS_LOGIN
         } catch (e: SuapUnavailableException) {
-            Storage.saveLastCheck(context, "SUAP indisponível — tentando de novo")
+            Storage.saveLastCheck(context, "Não consegui ler o boletim: ${e.message}")
             Outcome.TRANSIENT
         } catch (e: LayoutChangedException) {
             Storage.saveLastCheck(context, "SUAP mudou o layout do boletim")

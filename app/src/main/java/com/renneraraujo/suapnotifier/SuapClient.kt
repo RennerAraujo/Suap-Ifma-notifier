@@ -37,8 +37,8 @@ class SuapClient(
 
     fun fetchSnapshot(matricula: String): Snapshot {
         val m = matricula.uppercase()
-        val subjects = Parser.parseBoletim(get("/edu/aluno/$m/boletins/"))
-            ?: throw SuapUnavailableException("tabela do boletim não encontrada")
+        val subjects = Parser.parseBoletim(fetchBoletimHtml(m))
+            ?: throw SuapUnavailableException("boletim não veio na página (sessão expirada ou layout diferente)")
 
         val result = LinkedHashMap<String, Subject>()
         for (subject in subjects) {
@@ -52,6 +52,17 @@ class SuapClient(
             result[subject.diario] = subject.copy(assessments = assessments)
         }
         return Snapshot(result)
+    }
+
+    private fun fetchBoletimHtml(m: String): String {
+        // Caminho principal (fragmento do boletim). Se não trouxer a tabela, tenta a página completa.
+        val primary = try {
+            get("/edu/aluno/$m/boletins/")
+        } catch (e: SuapUnavailableException) {
+            null
+        }
+        if (primary != null && primary.contains("tabela_boletim")) return primary
+        return get("/edu/aluno/$m/?tab=boletim")
     }
 
     private fun getDetail(path: String): String {

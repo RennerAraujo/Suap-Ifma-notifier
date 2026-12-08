@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Modo claro -->
     <color name="green_primary">#1E7D4F</color>
     <color name="green_on_primary">#FFFFFF</color>
-    <color name="green_container">#A8F0C6</color>
-    <color name="green_on_container">#00351E</color>
+    <color name="green_container">#B6F2CE</color>
+    <color name="green_on_container">#00391F</color>
     <color name="amber_container">#FFE2A3</color>
     <color name="amber_on_container">#4A3000</color>
     <color name="neutral_container">#E2E2E6</color>
