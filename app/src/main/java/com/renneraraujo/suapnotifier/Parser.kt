@@ -33,12 +33,11 @@ object Parser {
     /** Devolve null quando não há tabela de boletim (ex.: página de manutenção). */
     fun parseBoletim(html: String): List<Subject>? {
         val doc = Jsoup.parse(html)
-        val table = doc.selectFirst("table#tabela_boletim") ?: return null
+        val table = doc.selectFirst("table#tabela_boletim") ?: findBoletimTable(doc) ?: return null
 
         val labels = columnLabels(table).map { normalize(it) }
-        val missing = setOf("DIARIO", "DISCIPLINA") - labels.toSet()
-        if (missing.isNotEmpty()) {
-            throw LayoutChangedException("colunas do boletim não encontradas: ${missing.sorted()} em $labels")
+        if (!labels.contains("DISCIPLINA")) {
+            throw LayoutChangedException("coluna DISCIPLINA não encontrada em $labels")
         }
 
         val subjects = mutableListOf<Subject>()
@@ -82,8 +81,42 @@ object Parser {
         return assessments
     }
 
+    /** Resumo da estrutura da página do boletim, para diagnóstico de layout. */
+    fun diagnose(html: String): String {
+        val doc = Jsoup.parse(html)
+        val tables = doc.select("table")
+        val sb = StringBuilder()
+        sb.append("Tabelas encontradas: ${tables.size}\n")
+        tables.forEachIndexed { i, t ->
+            val id = t.id().ifBlank { "(sem id)" }
+            val cls = t.className().ifBlank { "(sem classe)" }
+            val headers = t.select("thead th").joinToString(" | ") { it.text() }
+            val firstRow = t.selectFirst("tr")?.select("th, td")?.joinToString(" | ") { it.text() }.orEmpty()
+            val cols = (if (headers.isNotBlank()) headers else firstRow).take(300)
+            sb.append("\n[$i] id=$id | classe=$cls\n  colunas: $cols\n")
+        }
+        sb.append("\n'Detalhamento das Notas' presente: ${doc.text().contains("Detalhamento das Notas")}")
+        return sb.toString()
+    }
+
+    /** Procura uma tabela que pareça o boletim quando o id padrão (tabela_boletim) não existe. */
+    private fun findBoletimTable(doc: org.jsoup.nodes.Document): Element? {
+        for (table in doc.select("table")) {
+            val labels = try {
+                columnLabels(table).map { normalize(it) }
+            } catch (e: Exception) {
+                continue
+            }
+            if (labels.contains("DISCIPLINA") && (labels.contains("DIARIO") || labels.contains("SITUACAO"))) {
+                return table
+            }
+        }
+        return null
+    }
+
     private fun columnLabels(table: Element): List<String> {
         val headerRows = table.select("thead > tr")
+        if (headerRows.isEmpty()) return emptyList()
         val subLabels = if (headerRows.size > 1) {
             headerRows[1].select("th").map { text(it) }.iterator()
         } else {
@@ -113,9 +146,10 @@ object Parser {
         val faltas = value(columns[faltasLabel])
         val faltasCount = faltas?.let { Regex("^\\d+").find(it)?.value }
 
+        val name = subjectName(text(columns.getValue("DISCIPLINA")))
         return Subject(
-            diario = text(columns.getValue("DIARIO")),
-            name = subjectName(text(columns.getValue("DISCIPLINA"))),
+            diario = columns["DIARIO"]?.let { text(it) }?.ifBlank { null } ?: name,
+            name = name,
             situacao = value(columns["SITUACAO"]),
             faltas = faltasCount?.toIntOrNull(),
             frequencia = value(columns["% FREQ."]),

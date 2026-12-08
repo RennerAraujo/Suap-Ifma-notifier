@@ -1,6 +1,8 @@
 package com.renneraraujo.suapnotifier
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
@@ -97,6 +99,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btn_testar).setOnClickListener { testNotification() }
         findViewById<Button>(R.id.btn_bateria).setOnClickListener { openBatterySettings() }
         findViewById<Button>(R.id.btn_limpar).setOnClickListener { clearHistory() }
+        findViewById<Button>(R.id.btn_diag).setOnClickListener { runDiagnose() }
     }
 
     override fun onResume() {
@@ -176,6 +179,27 @@ class MainActivity : AppCompatActivity() {
                 Checker.Outcome.TRANSIENT -> snackbar("SUAP indisponível agora. Tente de novo em instantes.")
                 else -> {}
             }
+        }
+    }
+
+    private fun runDiagnose() {
+        if (!Storage.hasSession(this)) {
+            snackbar("Entre no SUAP primeiro.")
+            return
+        }
+        snackbar("Coletando diagnóstico do boletim...")
+        lifecycleScope.launch {
+            val text = Diagnostics.boletimLayout(applicationContext)
+            androidx.appcompat.app.AlertDialog.Builder(this@MainActivity)
+                .setTitle("Diagnóstico do layout")
+                .setMessage(text)
+                .setPositiveButton("Copiar") { _, _ ->
+                    val clipboard = getSystemService(ClipboardManager::class.java)
+                    clipboard.setPrimaryClip(ClipData.newPlainText("diagnostico-suap", text))
+                    snackbar("Copiado. Cole aqui para o desenvolvedor.")
+                }
+                .setNegativeButton("Fechar", null)
+                .show()
         }
     }
 

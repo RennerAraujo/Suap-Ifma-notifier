@@ -35,6 +35,9 @@ class SuapClient(
 
     fun currentCookies(): Map<String, String> = LinkedHashMap(cookies)
 
+    /** HTML cru da página do boletim (para diagnóstico de layout). */
+    fun rawBoletim(matricula: String): String = fetchBoletimHtml(matricula.uppercase())
+
     fun fetchSnapshot(matricula: String): Snapshot {
         val m = matricula.uppercase()
         val subjects = Parser.parseBoletim(fetchBoletimHtml(m))

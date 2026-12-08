@@ -8,6 +8,7 @@
     <string name="btn_verificar">Verificar agora</string>
     <string name="btn_abrir_boletim">Abrir boletim no SUAP</string>
     <string name="btn_testar">Testar notificação</string>
+    <string name="btn_diag">Diagnóstico do layout</string>
     <string name="btn_bateria">Liberar bateria (segundo plano)</string>
     <string name="btn_limpar">Limpar histórico</string>
     <string name="login_title">Entrar no SUAP</string>
