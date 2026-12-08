@@ -23,22 +23,20 @@ Várias mudanças na mesma verificação viram uma única notificação. Ao toca
 ## Requisitos
 
 - Android 8.0 (API 26) ou mais recente
-- Android Studio (para compilar e instalar), no PC
 - Uma conta de estudante no [SUAP do IFMA](https://suap.ifma.edu.br)
 
 ## Como instalar e usar
 
-Como o app não está na Play Store, você mesmo compila e instala (sideload).
+Como o app não está na Play Store, você instala o APK manualmente (sideload). O APK é **compilado automaticamente pelo GitHub Actions** a cada push — você não precisa do Android Studio.
 
-### 1. Compilar no Android Studio
+### 1. Baixar o APK pronto
 
-```bash
-git clone https://github.com/RennerAraujo/Suap-Ifma-notifier.git
-```
+- Vá em **[Releases](https://github.com/RennerAraujo/Suap-Ifma-notifier/releases)** e baixe o `.apk` da versão mais recente **direto no celular**.
+  - (Ou em **Actions → Compilar APK → artifact `SuapIfmaNotifier-APK`**, se preferir pegar o build mais recente antes de virar release.)
+- Abra o `.apk` no celular e instale, permitindo **"instalar apps de fontes desconhecidas"** quando o Android pedir.
+- Cada versão nova instala por cima da anterior sem apagar seus dados.
 
-- Abra a pasta no **Android Studio** e aguarde o *Gradle Sync* (ele baixa as dependências e a versão 8.9 do Gradle na primeira vez).
-- Conecte o celular por USB com a **Depuração USB** ligada (Configurações → Opções do desenvolvedor) e clique em **Run ▶** — ele compila e instala direto no aparelho.
-- Alternativa sem cabo: **Build → Build Bundle(s)/APK(s) → Build APK(s)**, copie o `app-debug.apk` pro celular e instale permitindo **"instalar apps de fontes desconhecidas"**.
+> Compilar localmente no Android Studio continua funcionando (abra a pasta, deixe o Gradle Sync rodar e use **Run ▶** ou **Build → Build APK(s)**), mas não é necessário.
 
 ### 2. Configurar no celular (primeira vez)
 
