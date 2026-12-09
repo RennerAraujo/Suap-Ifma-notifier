@@ -101,6 +101,10 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btn_bateria).setOnClickListener { openBatterySettings() }
         findViewById<Button>(R.id.btn_limpar).setOnClickListener { clearHistory() }
         findViewById<Button>(R.id.btn_diag).setOnClickListener { runDiagnose() }
+
+        // Garante que a verificação periódica esteja agendada sempre que o app abre
+        // (ex.: após atualizar o APK sem refazer login).
+        maybeSchedule()
     }
 
     override fun onResume() {
